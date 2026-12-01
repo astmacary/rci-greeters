@@ -68,6 +68,7 @@
 .svc-chip.svc-add{border-style:dashed;border-color:var(--accent);color:var(--accent);background:transparent}
 .svc-ask{margin:0 0 12px}.svc-ask-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.svc-ask-row select,.svc-ask-row input{flex:1 1 160px}
 .svc-h{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.svc-btn-row{display:flex;gap:8px;align-items:stretch}.svc-btn-row > .btn{flex:1 1 0;min-width:0;margin:0}
 </style>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -738,7 +739,7 @@ const CONFIG = {
 
 const onAppHost = !CONFIG.appHosts || CONFIG.appHosts.some(h => h.startsWith(".") ? location.hostname.endsWith(h) : location.hostname === h);
 // Bump together with CACHE in sw.js whenever the app changes.
-const APP_VERSION = "16";
+const APP_VERSION = "17";
 const DEMO = !CONFIG.clientId || /[?&]demo\b/.test(location.search) || !onAppHost;
 const SCOPES = ["User.Read", "User.ReadBasic.All", "Sites.ReadWrite.All"];
 
@@ -1785,7 +1786,7 @@ function adminNoService(k, rows){
   if (S.noSvcAsk === k) return `<div class="no-svc-ask"><span>Mark ${esc(fmtShort(k))} as No Service?${sched.length ? ` This also clears the schedule: the ${sched.length} ${sched.length === 1 ? "person" : "people"} on this date will be removed.` : ""}</span>
     <button class="btn yes" data-act="no-service-yes" data-date="${k}" ${S.noSvcBusy ? "disabled" : ""}>${S.noSvcBusy ? (typeof S.noSvcBusy === "string" ? S.noSvcBusy : "Saving…") : "Yes, No Service"}</button>
     <button class="btn" data-act="no-service-keep" ${S.noSvcBusy ? "disabled" : ""}>Cancel</button></div>`;
-  return `<button class="btn no-svc-btn" data-act="no-service" data-date="${k}">❌ Mark ${esc(fmtShort(k))} as No Service</button>`;
+  return `<div class="svc-btn-row"><button class="btn no-svc-btn" data-act="no-service" data-date="${k}">❌ Mark ${esc(fmtShort(k))} as No Service</button><button class="btn tpl-btn" data-act="svc-add-ask" data-date="${k}">＋ Add Service</button></div>`;
 }
 /* Add Positions: one row per Security Name in the Roster that isn't on the date yet.
    Service Category (and Call Time) are copied from the date's existing rows. */
@@ -1990,7 +1991,7 @@ function svcBar(k){
       <input id="svc-other" type="text" placeholder="Service name" maxlength="60" hidden>
       <button type="button" class="btn blue" data-act="svc-add-yes" data-date="${k}">Add</button><button type="button" class="linkbtn" data-act="svc-add-cancel">Cancel</button></div>
       <span class="hint">Then add people for it like any other service.</span></div>` : "";
-  return `<div class="svc-bar" role="group" aria-label="Services this day">${chips}<button type="button" class="svc-chip svc-add" data-act="svc-add-ask" data-date="${k}">＋ Add Service</button></div>${ask}`;
+  return `${chips ? `<div class="svc-bar" role="group" aria-label="Services this day">${chips}</div>` : ""}${ask}`;
 }
 function bySvc(items, draw){
   items = (items || []).filter(i => !isSvcMarker(i));
