@@ -69,6 +69,25 @@
 .svc-ask{margin:0 0 12px}.svc-ask-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.svc-ask-row select,.svc-ask-row input{flex:1 1 160px}
 .svc-h{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
 .svc-btn-row{display:flex;gap:8px;align-items:stretch}.svc-btn-row > .btn{flex:1 1 0;min-width:0;margin:0}
+.ma{padding:14px 16px;margin-top:12px}
+.ma-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.ma-h span{color:var(--muted);font-size:14px}
+.ma-hint{margin:8px 0 0;color:var(--muted);font-size:14px}
+.ma-charts{display:flex;gap:16px;align-items:center;margin-top:10px}
+.ma-bars{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ma-bar-row{display:grid;grid-template-columns:minmax(0,1.1fr) 1.4fr auto;gap:8px;align-items:center;font-size:13px}
+.ma-bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ma-track{position:relative;height:10px;border-radius:99px;background:var(--line)}
+.ma-sched{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.ma-fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:var(--accent);z-index:1}
+.ma-bar-val{font-variant-numeric:tabular-nums;color:var(--muted)}
+.ma-pie{flex:0 0 112px;display:flex;flex-direction:column;align-items:center;gap:6px}.ma-pie svg{width:112px;height:112px}
+.ma-legend{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}.ma-leg i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+@media (max-width:420px){.ma-charts{flex-direction:column;align-items:stretch}.ma-pie{flex-direction:row;justify-content:center;gap:12px}.ma-pie svg{width:96px;height:96px}}
+.ma-sub{margin:14px 0 2px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.ma-det{border-bottom:1px solid var(--line);padding:8px 0}.ma-det:last-child{border-bottom:0}
+.ma-det summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;font-weight:600}.ma-det summary::-webkit-details-marker{display:none}
+.ma-det ul{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}.ma-det li{display:flex;justify-content:space-between;gap:10px}
+.ma-det li > span:first-child{white-space:nowrap}.ma-why{color:var(--muted);text-align:right}
 </style>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -739,7 +758,7 @@ const CONFIG = {
 
 const onAppHost = !CONFIG.appHosts || CONFIG.appHosts.some(h => h.startsWith(".") ? location.hostname.endsWith(h) : location.hostname === h);
 // Bump together with CACHE in sw.js whenever the app changes.
-const APP_VERSION = "18";
+const APP_VERSION = "19";
 const DEMO = !CONFIG.clientId || /[?&]demo\b/.test(location.search) || !onAppHost;
 const SCOPES = ["User.Read", "User.ReadBasic.All", "Sites.ReadWrite.All"];
 
@@ -1727,11 +1746,72 @@ function personEditor(p){
     </form>`;
 }
 
+/* ---------- My Absences (Dec 3, 2026) ----------
+   On My Profile: this person's own absences for the current year (Jan 1 – today) as one panel: a bar chart
+   (each service type: days missed / days scheduled), a pie chart (share of absences by service type) and the full
+   details (each service type opens to its dates). An absence is a Time Off / Absent row of theirs, or an assignment
+   they declined. "Scheduled" = days they were on the schedule or absent, per service type. */
+function myAbsRender(d){
+  const pal = ["#6FA4E0", "#EB9393", "#B8B8BE", "#F0A46C", "#6CC69C", "#B9A1EA", "#D2B07C"];
+  const head = `<div class="ma-h"><b>My Absences — ${d.year}</b>${d.days ? `<span>${d.total} ${d.total === 1 ? "absence" : "absences"} · ${d.pct}% of ${d.days} scheduled ${d.days === 1 ? "day" : "days"}</span>` : ""}</div>`;
+  if (!d.days) return `<section class="panel ma">${head}<p class="ma-hint">Nothing on the schedule for you yet this year.</p></section>`;
+  if (!d.total) return `<section class="panel ma">${head}<p class="ma-hint">No absences this year. Thank you for serving! 🙌</p></section>`;
+  const cats = d.cats, max = Math.max(1, ...cats.map(c => c.total));
+  const bars = `<div class="ma-bars">${cats.map(c => `<div class="ma-bar-row"><span class="ma-bar-label">${esc(c.name)}</span><span class="ma-track"><span class="ma-fill" style="width:${c.absent ? Math.max(3, Math.round(c.absent / max * 100)) : 0}%"></span><span class="ma-sched" style="width:${Math.round(c.total / max * 100)}%"></span></span><span class="ma-bar-val">${c.absent}/${c.total}</span></div>`).join("")}</div>`;
+  const pieCats = cats.filter(c => c.absent), sum = pieCats.reduce((s, c) => s + c.absent, 0);
+  let acc = 0; const xy = f => [50 + 45 * Math.sin(2 * Math.PI * f), 50 - 45 * Math.cos(2 * Math.PI * f)];
+  const slices = pieCats.map((c, n) => { const a = acc / sum, b = (acc += c.absent) / sum, col = pal[n % pal.length];
+    if (b - a >= 0.9999) return `<circle cx="50" cy="50" r="45" fill="${col}"></circle>`;
+    const [x1, y1] = xy(a), [x2, y2] = xy(b); return `<path d="M50,50 L${x1.toFixed(2)},${y1.toFixed(2)} A45,45 0 ${b - a > 0.5 ? 1 : 0} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${col}"></path>`; }).join("");
+  const legend = pieCats.map((c, n) => `<span class="ma-leg"><i style="background:${pal[n % pal.length]}"></i>${esc(c.name)}: ${c.absent} (${Math.round(c.absent / sum * 100)}%)</span>`).join("");
+  const pie = `<div class="ma-pie"><svg viewBox="0 0 100 100" role="img" aria-label="Share of absences by service">${slices}</svg><div class="ma-legend">${legend}</div></div>`;
+  const details = cats.filter(c => c.absent).map(c => `<details class="ma-det"><summary><span>${esc(c.name)}</span><span>${c.absent}/${c.total} <small>(${Math.round(c.absent / c.total * 100)}%)</small></span></summary>
+      <ul>${c.dates.map(x => `<li><span>${esc(fmtShort(x.date))}</span><span class="ma-why">${esc(x.why)}${x.team ? ` · ${esc(x.team)}` : ""}</span></li>`).join("")}</ul></details>`).join("");
+  return `<section class="panel ma">${head}<div class="ma-charts">${bars}${pie}</div><div class="ma-sub">Full report</div>${details}</section>`;
+}
+// Shared by the data builders: rows = [{date, cat, absent, why, team}] → per-service-type stats.
+function myAbsStats(rows){
+  const year = todayKey().slice(0, 4), byCat = {};
+  for (const r of rows){
+    const c = byCat[r.cat] = byCat[r.cat] || { name: r.cat, days: new Map() };
+    const prev = c.days.get(r.date); if (!prev || (r.absent && !prev.absent)) c.days.set(r.date, r);
+  }
+  const cats = Object.values(byCat).map(c => { const all = [...c.days.values()], miss = all.filter(r => r.absent).sort((a, b) => b.date.localeCompare(a.date));
+    return { name: c.name, total: all.length, absent: miss.length, dates: miss }; })
+    .sort((a, b) => b.absent - a.absent || b.total - a.total || a.name.localeCompare(b.name));
+  const allDays = new Set(rows.map(r => r.date)), absDays = new Set(rows.filter(r => r.absent).map(r => r.date));
+  return { year, cats, days: allDays.size, total: absDays.size, pct: allDays.size ? Math.round(absDays.size / allDays.size * 100) : 0 };
+}
+function myAbsData(){
+  const today = todayKey(), y0 = today.slice(0, 4) + "-01-01";
+  const absCat = lc((CONFIG.absentCategory) || (typeof ABSENT !== "undefined" ? ABSENT : "Absent"));
+  const pr = typeof myPastorRole === "function" ? myPastorRole() : "";
+  const me = i => mine(i) || (!!pr && i.role === pr);
+  const isAbs = i => lc(i.category) === absCat || lc(i.category) === "absent" || /^time off$/i.test(i.title || "");
+  const declined = i => ["declined", "unavailable", "no show"].includes(lc(i.status)) || ["declined", "no show"].includes(lc(i.status2 || ""));
+  const text = v => String(v || "").replace(/<[^>]*>/g, " ");
+  const dayCat = k => (S.items.find(i => i.date === k && !isProfile(i) && isSvcCat(i.category) && !isSvcMarker(i) || i.date === k && !isProfile(i) && isSvcCat(i.category)) || {}).category || "";
+  const rows = [];
+  for (const i of S.items){
+    if (isProfile(i) || !i.date || i.date < y0 || i.date > today || !me(i)) continue;
+    if (isAbs(i)) continue;
+    if (!isSvcCat(i.category) || isSvcMarker(i)) continue;
+    rows.push({ date: i.date, cat: String(i.category).trim(), absent: declined(i), why: declined(i) ? "Declined" + (svcFilled(i.role) ? " " + i.role : "") : "" });
+  }
+  for (const i of S.items){
+    if (isProfile(i) || !i.date || i.date < y0 || i.date > today || !me(i) || !isAbs(i)) continue;
+    const t = text(i.notes), why = /declined/i.test(t) ? (t.match(/declined[^<\n]*/i) || ["Declined"])[0].trim() : "Time Off";
+    const cats = [...new Set(rows.filter(r => r.date === i.date).map(r => r.cat))];
+    (cats.length ? cats : [dayCat(i.date)].filter(Boolean)).forEach(c => rows.push({ date: i.date, cat: c, absent: true, why: why.charAt(0).toUpperCase() + why.slice(1) }));
+  }
+  return myAbsStats(rows);
+}
+function myAbsencesPanel(){ try { return myAbsRender(myAbsData()); } catch(e){ console.warn("My Absences", e); return ""; } }
 function viewProfile(){
   const p = myProfile();
   const head = `<div class="page-h"><h1>My Profile</h1><span style="flex:1"></span><button class="btn" data-act="signout">${ICON.out.replace("<svg",'<svg width="16" height="16"')}Sign Out</button></div>`;
-  if (!p) return `${head}<section class="panel profile-hero">${avatar({fullName:S.me.name, email:S.me.emails[0]}, "lg")}<h2>${esc(S.me.name)}</h2><span class="sub email-addr">${esc(S.me.emails[0] || "")}</span></section>${noProfileMsg()}${adminPanel()}${badgePanel()}${installPanel()}`;
-  return `${head}${personEditor(p)}${adminPanel()}${badgePanel()}${installPanel()}`;
+  if (!p) return `${head}<section class="panel profile-hero">${avatar({fullName:S.me.name, email:S.me.emails[0]}, "lg")}<h2>${esc(S.me.name)}</h2><span class="sub email-addr">${esc(S.me.emails[0] || "")}</span></section>${noProfileMsg()}${myAbsencesPanel()}${adminPanel()}${badgePanel()}${installPanel()}`;
+  return `${head}${personEditor(p)}${myAbsencesPanel()}${adminPanel()}${badgePanel()}${installPanel()}`;
 }
 
 /* ================= EDIT SCHEDULE (admins only) =================
