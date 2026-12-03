@@ -732,14 +732,14 @@ const CONFIG = {
   announcementsListId: "",
   messagesListId: "",
   // Admins: only these sign-ins can edit Home-screen announcements and use Edit Schedule (My Profile → Admin).
-  editors: ["ashley.stmacary@therampchurch.com", "pastormarvin@therampchurch.com", "shanelle.moss@therampchurch.com"],
+  editors: ["ashley.stmacary@therampchurch.com", "shanelle.moss@therampchurch.com"],
   wallDays: 30,                    // birthday wall: open for posting and visible for this many days
   guidelinesUrl: ""                // optional link shown under announcements
 };
 
 const onAppHost = !CONFIG.appHosts || CONFIG.appHosts.some(h => h.startsWith(".") ? location.hostname.endsWith(h) : location.hostname === h);
 // Bump together with CACHE in sw.js whenever the app changes.
-const APP_VERSION = "17";
+const APP_VERSION = "18";
 const DEMO = !CONFIG.clientId || /[?&]demo\b/.test(location.search) || !onAppHost;
 const SCOPES = ["User.Read", "User.ReadBasic.All", "Sites.ReadWrite.All"];
 
